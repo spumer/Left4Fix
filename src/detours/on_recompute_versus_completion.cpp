@@ -68,8 +68,10 @@ namespace Detours
 
 	int __thiscall RecomputeVersusCompletion::OnRecompute(bool arg) {
 		bool team = AreTeamsFlipped(*g_pDirector);
+		bool hadHalf = g_scoreCache.halfInitialized;
 		// A transitional recompute can restore the previous team's score after round_start.
-		if(Left4FixScore::BeginVersusRecompute(g_scoreCache, team)) {
+		bool newHalf = Left4FixScore::BeginVersusRecompute(g_scoreCache, team);
+		if(hadHalf && newHalf) {
 			memset(g_iHighestVersusSurvivorCompletion, 0, sizeof(g_iHighestVersusSurvivorCompletion));
 			memset(g_dead_players, 0, sizeof(g_dead_players));
 			memset(g_scores, 0, sizeof(g_scores));
