@@ -76,7 +76,7 @@ void **g_pDirector = NULL;
 extern sp_nativeinfo_t g_Left4FixNatives[];
 
 namespace Detours {
-	Left4FixScore::VersusScoreCache g_scoreCache = {0, false, false};
+	Left4FixScore::VersusScoreCache g_scoreCache = {0, false, false, true};
 	int g_versusSurvivorCompletionOffset;
 	death_info_t g_dead_players[32];
 	uint32_t g_scores[32+1] = {0};

@@ -68,20 +68,10 @@ namespace Detours
 
 	int __thiscall RecomputeVersusCompletion::OnRecompute(bool arg) {
 		bool team = AreTeamsFlipped(*g_pDirector);
-		bool hadHalf = g_scoreCache.halfInitialized;
-		// A transitional recompute can restore the previous team's score after round_start.
-		bool newHalf = Left4FixScore::BeginVersusRecompute(g_scoreCache, team);
-		if(hadHalf && newHalf) {
-			memset(g_iHighestVersusSurvivorCompletion, 0, sizeof(g_iHighestVersusSurvivorCompletion));
-			memset(g_dead_players, 0, sizeof(g_dead_players));
-			memset(g_scores, 0, sizeof(g_scores));
-		}
-
-		int newTotalResult = myRecompute(this);
-		int previousTotalResult = g_scoreCache.totalResult;
-		int totalResult = Left4FixScore::UpdateVersusScore(g_scoreCache, newTotalResult);
-		if(newTotalResult <= previousTotalResult) {
-			return totalResult;
+		Left4FixScore::VersusRecomputeResult result = Left4FixScore::RecomputeVersusScore(
+			g_scoreCache, team, [this]() { return myRecompute(this); });
+		if(!result.increased) {
+			return result.totalResult;
 		}
 
 		uint32_t (*piVersusSurvivorCompletion)[4] = reinterpret_cast<uint32_t(*)[4]>((unsigned char *)(this) + g_versusSurvivorCompletionOffset);
@@ -93,15 +83,15 @@ namespace Detours
 		piVersusSurvivorCompletion[team][0] =
 			piVersusSurvivorCompletion[team][1] =
 				piVersusSurvivorCompletion[team][2] =
-					piVersusSurvivorCompletion[team][3] = totalResult / 4;
+					piVersusSurvivorCompletion[team][3] = result.totalResult / 4;
 
-		piVersusSurvivorCompletion[team][0] += totalResult % 4;
+		piVersusSurvivorCompletion[team][0] += result.totalResult % 4;
 
 		NotifyNetworkStateChanged();
 
-		L4D_DEBUG_LOG("Recompute return: %d.", totalResult);
+		L4D_DEBUG_LOG("Recompute return: %d.", result.totalResult);
 
-		return totalResult;
+		return result.totalResult;
 	}
 
 	/**
