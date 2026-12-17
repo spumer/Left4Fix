@@ -52,6 +52,7 @@
 
 DETOUR_DECL_MEMBER0(Handler_CFrameSnapshotManager_LevelChanged, void)
 {
+	L4FTrace("event=level_changed");
 	CFrameSnapshotManager* _this = reinterpret_cast<CFrameSnapshotManager*>(this);
 
 	// bug##: Underlying method CClassMemoryPool::Clear creates CUtlRBTree with insufficient iterator size (unsigned short)
@@ -123,6 +124,7 @@ void** get_director_pointer(char *error, size_t maxlength) {
 
 
 bool Left4Fix::SDK_OnLoad(char *error, size_t maxlength, bool late) {
+	L4FTrace("event=load_begin late=%d", late);
 	char conf_error[255] = "";
 
 	if (!gameconfs->LoadGameConfigFile(GAMECONFIG_FILE, &g_pGameConf, conf_error, sizeof(conf_error))) {
@@ -169,6 +171,7 @@ bool Left4Fix::SDK_OnLoad(char *error, size_t maxlength, bool late) {
     }
 
     CFrameSnapshotManager::detour_LevelChanged->EnableDetour();
+	L4FTrace("event=load_end");
 
 	return true;
 }
@@ -185,9 +188,11 @@ void Left4Fix::SDK_OnAllLoaded() {
 
 	sharesys->AddNatives(myself, g_Left4FixNatives);
 	sharesys->RegisterLibrary(myself, "Left4Fix");
+	L4FTrace("event=all_loaded");
 }
 
 void Left4Fix::SDK_OnUnload() {
+	L4FTrace("event=unload");
 
 	if (CFrameSnapshotManager::detour_LevelChanged != NULL) {
 		CFrameSnapshotManager::detour_LevelChanged->Destroy();

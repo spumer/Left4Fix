@@ -31,6 +31,7 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <platform.h>
 
 #include "extension.h"
 #include "util.h"
@@ -51,6 +52,19 @@ size_t UTIL_Format(char *buffer, size_t maxlength, const char *fmt, ...)
 	{
 		return len;
 	}
+}
+
+void L4FTrace(const char *fmt, ...)
+{
+	char message[1536];
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(message, sizeof(message), fmt, ap);
+	va_end(ap);
+	message[sizeof(message) - 1] = '\0';
+
+	float curtime = gpGlobals ? gpGlobals->curtime : -1.0f;
+	g_pSM->LogMessage(myself, "[L4F_TRACE] time=%.3f curtime=%.3f %s", Plat_FloatTime(), curtime, message);
 }
 
 void memDump(uint8_t *pAddr, size_t len) {

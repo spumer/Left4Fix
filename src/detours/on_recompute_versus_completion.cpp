@@ -68,8 +68,23 @@ namespace Detours
 
 	int __thiscall RecomputeVersusCompletion::OnRecompute(bool arg) {
 		bool team = AreTeamsFlipped(*g_pDirector);
+		bool newHalf = !g_scoreCache.halfInitialized || g_scoreCache.teamsFlipped != team;
+		bool skipped = g_scoreCache.skipNextRecompute || newHalf;
+		L4FTrace("event=recompute_begin final=%d flipped=%d total=%d half_initialized=%d cache_flipped=%d skip_next=%d new_half=%d skipped=%d",
+			arg, team, g_scoreCache.totalResult, g_scoreCache.halfInitialized,
+			g_scoreCache.teamsFlipped, g_scoreCache.skipNextRecompute, newHalf, skipped);
+
+		bool recomputeCalled = false;
+		int rawResult = -1;
 		Left4FixScore::VersusRecomputeResult result = Left4FixScore::RecomputeVersusScore(
-			g_scoreCache, team, [this]() { return myRecompute(this); });
+			g_scoreCache, team, [&]() {
+				recomputeCalled = true;
+				rawResult = myRecompute(this);
+				L4FTrace("event=my_recompute final=%d flipped=%d raw=%d", arg, team, rawResult);
+				return rawResult;
+			});
+		L4FTrace("event=recompute_end final=%d flipped=%d new_half=%d skipped=%d recompute_called=%d raw=%d total=%d increased=%d",
+			arg, team, newHalf, skipped, recomputeCalled, rawResult, result.totalResult, result.increased);
 		if(!result.increased) {
 			return result.totalResult;
 		}

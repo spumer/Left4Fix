@@ -60,6 +60,7 @@
 
 size_t UTIL_DecodeHexString(unsigned char *buffer, size_t maxlength, const char *hexstr);
 size_t UTIL_Format(char *buffer, size_t maxlength, const char *fmt, ...);
+void L4FTrace(const char *fmt, ...);
 void memDump(uint8_t *pAddr, size_t len);
 
 // replace address in specific CALL instruction to the given function address

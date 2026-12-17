@@ -37,6 +37,10 @@ class RoundStart : public IGameEventListener2
 	int GetEventDebugID(void) { return EVENT_DEBUG_ID_INIT; }
 	void FireGameEvent(IGameEvent* pEvent)
 	{
+		bool team = Detours::AreTeamsFlipped(*g_pDirector);
+		L4FTrace("event=round_start flipped=%d total=%d half_initialized=%d skip_next=%d",
+			team, Detours::g_scoreCache.totalResult, Detours::g_scoreCache.halfInitialized,
+			Detours::g_scoreCache.skipNextRecompute);
 		Left4FixScore::ResetVersusScoreState(g_scoreCache, []() {
 			memset(g_iHighestVersusSurvivorCompletion, 0, sizeof(g_iHighestVersusSurvivorCompletion));
 			memset(g_dead_players, 0, sizeof(g_dead_players));
