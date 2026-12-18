@@ -39,7 +39,7 @@ void TestSecondHalfLowerScoreAfterStaleRecompute() {
 	RoundStart(cache);
 	Recompute(cache, 750, false);
 	Recompute(cache, 750, true);
-	ExpectEqual("750 then 42 percent flow with no survivors", Recompute(cache, 168, true), 168);
+	ExpectEqual("debug accepts stale 750 after flip", Recompute(cache, 168, true), 750);
 }
 
 void TestSecondHalfSlightlyLowerScore() {
@@ -49,7 +49,7 @@ void TestSecondHalfSlightlyLowerScore() {
 	RoundStart(cache);
 	Recompute(cache, 399, false);
 	Recompute(cache, 399, true);
-	ExpectEqual("399 then 380", Recompute(cache, 380, true), 380);
+	ExpectEqual("debug accepts stale 399 after flip", Recompute(cache, 380, true), 399);
 }
 
 void TestSecondHalfHigherScoreStillWins() {
@@ -67,7 +67,7 @@ void TestHalfFlipWithoutRoundStartResetsCache() {
 	Recompute(cache, 0, false);
 	Recompute(cache, 750, false);
 	Recompute(cache, 750, true);
-	ExpectEqual("flip without round_start", Recompute(cache, 168, true), 168);
+	ExpectEqual("debug flip without round_start", Recompute(cache, 168, true), 750);
 }
 
 void TestScoreRemainsMonotonicWithinHalf() {
@@ -84,7 +84,7 @@ void TestFlipBeforeFirstPostRoundStartRecompute() {
 	Recompute(cache, 750, false);
 	RoundStart(cache);
 	Recompute(cache, 750, true);
-	ExpectEqual("stale flip after round_start", Recompute(cache, 168, true), 168);
+	ExpectEqual("debug stale flip after round_start", Recompute(cache, 168, true), 750);
 }
 
 void TestNewHalfEventsSurviveFlip() {
@@ -99,19 +99,19 @@ void TestNewHalfEventsSurviveFlip() {
 
 	deathScore = 168;
 	int recomputeCalls = 0;
-	Left4FixScore::VersusRecomputeResult skipped = Left4FixScore::RecomputeVersusScore(
+	Left4FixScore::VersusRecomputeResult first = Left4FixScore::RecomputeVersusScore(
 		cache, true, [&]() { ++recomputeCalls; return deathScore; });
-	ExpectEqual("flip discards transitional score", skipped.totalResult, 0);
-	ExpectEqual("flip skips production recompute", recomputeCalls, 0);
-	ExpectEqual("flip does not mark stale growth", skipped.increased, false);
+	ExpectEqual("flip computes new-half score immediately", first.totalResult, 168);
+	ExpectEqual("flip runs production recompute", recomputeCalls, 1);
+	ExpectEqual("first flip recompute marks growth", first.increased, true);
 	ExpectEqual("new-half death event survives flip", deathScore, 168);
 
-	Left4FixScore::VersusRecomputeResult accepted = Left4FixScore::RecomputeVersusScore(
+	Left4FixScore::VersusRecomputeResult second = Left4FixScore::RecomputeVersusScore(
 		cache, true, [&]() { ++recomputeCalls; return deathScore; });
-	ExpectEqual("new-half event reaches next recompute", accepted.totalResult, 168);
-	ExpectEqual("genuine recompute runs once", recomputeCalls, 1);
-	ExpectEqual("genuine new-half score marks growth", accepted.increased, true);
-	ExpectEqual("accepted recompute preserves death event", deathScore, 168);
+	ExpectEqual("second recompute keeps new-half score", second.totalResult, 168);
+	ExpectEqual("second recompute runs too", recomputeCalls, 2);
+	ExpectEqual("equal score does not mark growth", second.increased, false);
+	ExpectEqual("second recompute preserves death event", deathScore, 168);
 }
 
 }

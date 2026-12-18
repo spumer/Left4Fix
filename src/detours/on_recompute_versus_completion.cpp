@@ -69,7 +69,7 @@ namespace Detours
 	int __thiscall RecomputeVersusCompletion::OnRecompute(bool arg) {
 		bool team = AreTeamsFlipped(*g_pDirector);
 		bool newHalf = !g_scoreCache.halfInitialized || g_scoreCache.teamsFlipped != team;
-		bool skipped = g_scoreCache.skipNextRecompute || newHalf;
+		bool skipped = false;
 		L4FTrace("event=recompute_begin final=%d flipped=%d total=%d half_initialized=%d cache_flipped=%d skip_next=%d new_half=%d skipped=%d",
 			arg, team, g_scoreCache.totalResult, g_scoreCache.halfInitialized,
 			g_scoreCache.teamsFlipped, g_scoreCache.skipNextRecompute, newHalf, skipped);

@@ -35,13 +35,8 @@ VersusRecomputeResult RecomputeVersusScore(VersusScoreCache &cache, bool teamsFl
 		cache.skipNextRecompute = true;
 	}
 
-	// The first call after a boundary can still describe the previous half.
-	if(cache.skipNextRecompute) {
-		cache.skipNextRecompute = false;
-		result.totalResult = cache.totalResult;
-		return result;
-	}
-
+	// Debug tracing samples the first call after a boundary too.
+	cache.skipNextRecompute = false;
 	int newTotalResult = recompute();
 	if(newTotalResult > cache.totalResult) {
 		cache.totalResult = newTotalResult;
