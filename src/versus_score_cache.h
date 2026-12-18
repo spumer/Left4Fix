@@ -7,7 +7,6 @@ struct VersusScoreCache {
 	int totalResult;
 	bool halfInitialized;
 	bool teamsFlipped;
-	bool skipNextRecompute;
 };
 
 struct VersusRecomputeResult {
@@ -20,7 +19,6 @@ void ResetVersusScoreState(VersusScoreCache &cache, ClearBuffers clearBuffers) {
 	cache.totalResult = 0;
 	cache.halfInitialized = false;
 	cache.teamsFlipped = false;
-	cache.skipNextRecompute = true;
 	clearBuffers();
 }
 
@@ -32,14 +30,6 @@ VersusRecomputeResult RecomputeVersusScore(VersusScoreCache &cache, bool teamsFl
 		cache.totalResult = 0;
 		cache.halfInitialized = true;
 		cache.teamsFlipped = teamsFlipped;
-		cache.skipNextRecompute = true;
-	}
-
-	// The first call after a boundary can still describe the previous half.
-	if(cache.skipNextRecompute) {
-		cache.skipNextRecompute = false;
-		result.totalResult = cache.totalResult;
-		return result;
 	}
 
 	int newTotalResult = recompute();

@@ -22,9 +22,12 @@ Left4FixScore::VersusScoreCache MakeCache() {
 	return cache;
 }
 
-int Recompute(Left4FixScore::VersusScoreCache &cache, int newTotalResult, bool teamsFlipped) {
+int Recompute(Left4FixScore::VersusScoreCache &cache, int newTotalResult, bool teamsFlipped, int *calls = nullptr) {
 	Left4FixScore::VersusRecomputeResult result = Left4FixScore::RecomputeVersusScore(
-		cache, teamsFlipped, [newTotalResult]() { return newTotalResult; });
+		cache, teamsFlipped, [newTotalResult, calls]() {
+			if(calls) ++*calls;
+			return newTotalResult;
+		});
 	return result.totalResult;
 }
 
@@ -32,13 +35,11 @@ void RoundStart(Left4FixScore::VersusScoreCache &cache) {
 	Left4FixScore::ResetVersusScoreState(cache, []() {});
 }
 
-void TestSecondHalfLowerScoreAfterStaleRecompute() {
+void TestSecondHalfLowerScore() {
 	Left4FixScore::VersusScoreCache cache = MakeCache();
 	Recompute(cache, 0, false);
 	Recompute(cache, 750, false);
 	RoundStart(cache);
-	Recompute(cache, 750, false);
-	Recompute(cache, 750, true);
 	ExpectEqual("750 then 42 percent flow with no survivors", Recompute(cache, 168, true), 168);
 }
 
@@ -47,8 +48,6 @@ void TestSecondHalfSlightlyLowerScore() {
 	Recompute(cache, 0, false);
 	Recompute(cache, 399, false);
 	RoundStart(cache);
-	Recompute(cache, 399, false);
-	Recompute(cache, 399, true);
 	ExpectEqual("399 then 380", Recompute(cache, 380, true), 380);
 }
 
@@ -57,17 +56,41 @@ void TestSecondHalfHigherScoreStillWins() {
 	Recompute(cache, 0, false);
 	Recompute(cache, 300, false);
 	RoundStart(cache);
-	Recompute(cache, 300, false);
-	Recompute(cache, 300, true);
 	ExpectEqual("300 then 450", Recompute(cache, 450, true), 450);
 }
 
 void TestHalfFlipWithoutRoundStartResetsCache() {
 	Left4FixScore::VersusScoreCache cache = MakeCache();
 	Recompute(cache, 0, false);
-	Recompute(cache, 750, false);
-	Recompute(cache, 750, true);
-	ExpectEqual("flip without round_start", Recompute(cache, 168, true), 168);
+	Recompute(cache, 87, false);
+	ExpectEqual("flip without round_start", Recompute(cache, 29, true), 29);
+}
+
+void TestLiveZeroFirstRecompute() {
+	Left4FixScore::VersusScoreCache cache = MakeCache();
+	Recompute(cache, 0, false);
+	Recompute(cache, 87, false);
+	RoundStart(cache);
+
+	int calls = 0;
+	ExpectEqual("first live recompute accepts raw zero", Recompute(cache, 0, true, &calls), 0);
+	ExpectEqual("first live recompute invokes callback", calls, 1);
+	ExpectEqual("second live recompute accepts 29", Recompute(cache, 29, true, &calls), 29);
+	ExpectEqual("second live recompute invokes callback", calls, 2);
+}
+
+void TestRecomputeCallbackRunsEveryTime() {
+	Left4FixScore::VersusScoreCache cache = MakeCache();
+	int calls = 0;
+	Recompute(cache, 0, false, &calls);
+	Recompute(cache, 87, false, &calls);
+	RoundStart(cache);
+	Recompute(cache, 0, true, &calls);
+	Recompute(cache, 29, true, &calls);
+	int lastResult = Recompute(cache, 20, true, &calls);
+
+	ExpectEqual("recompute callback runs every time", calls, 5);
+	ExpectEqual("monotonic cache remains active", lastResult, 29);
 }
 
 void TestScoreRemainsMonotonicWithinHalf() {
@@ -78,52 +101,47 @@ void TestScoreRemainsMonotonicWithinHalf() {
 	ExpectEqual("higher recompute", Recompute(cache, 120, false), 120);
 }
 
-void TestFlipBeforeFirstPostRoundStartRecompute() {
+void TestBuffersClearOnlyOnRoundStart() {
 	Left4FixScore::VersusScoreCache cache = MakeCache();
-	Recompute(cache, 0, false);
-	Recompute(cache, 750, false);
-	RoundStart(cache);
-	Recompute(cache, 750, true);
-	ExpectEqual("stale flip after round_start", Recompute(cache, 168, true), 168);
-}
-
-void TestNewHalfEventsSurviveFlip() {
-	Left4FixScore::VersusScoreCache cache = MakeCache();
-	Recompute(cache, 0, false);
-	Recompute(cache, 750, false);
-
-	int deathScore = 750;
-	Left4FixScore::ResetVersusScoreState(cache, [&deathScore]() { deathScore = 0; });
+	int deathScore = 87;
+	int clearCalls = 0;
+	Left4FixScore::ResetVersusScoreState(cache, [&]() {
+		++clearCalls;
+		deathScore = 0;
+	});
 	ExpectEqual("round_start clears old events", deathScore, 0);
-	Recompute(cache, 750, false);
+	ExpectEqual("round_start clears buffers once", clearCalls, 1);
 
-	deathScore = 168;
+	deathScore = 29;
 	int recomputeCalls = 0;
-	Left4FixScore::VersusRecomputeResult skipped = Left4FixScore::RecomputeVersusScore(
+	Left4FixScore::VersusRecomputeResult first = Left4FixScore::RecomputeVersusScore(
 		cache, true, [&]() { ++recomputeCalls; return deathScore; });
-	ExpectEqual("flip discards transitional score", skipped.totalResult, 0);
-	ExpectEqual("flip skips production recompute", recomputeCalls, 0);
-	ExpectEqual("flip does not mark stale growth", skipped.increased, false);
-	ExpectEqual("new-half death event survives flip", deathScore, 168);
+	ExpectEqual("first recompute reads new-half event", first.totalResult, 29);
+	ExpectEqual("first recompute invokes callback", recomputeCalls, 1);
+	ExpectEqual("first recompute marks growth", first.increased, true);
+	ExpectEqual("first recompute preserves new-half event", deathScore, 29);
+	ExpectEqual("first recompute does not clear buffers", clearCalls, 1);
 
-	Left4FixScore::VersusRecomputeResult accepted = Left4FixScore::RecomputeVersusScore(
+	Left4FixScore::VersusRecomputeResult second = Left4FixScore::RecomputeVersusScore(
 		cache, true, [&]() { ++recomputeCalls; return deathScore; });
-	ExpectEqual("new-half event reaches next recompute", accepted.totalResult, 168);
-	ExpectEqual("genuine recompute runs once", recomputeCalls, 1);
-	ExpectEqual("genuine new-half score marks growth", accepted.increased, true);
-	ExpectEqual("accepted recompute preserves death event", deathScore, 168);
+	ExpectEqual("second recompute keeps score", second.totalResult, 29);
+	ExpectEqual("second recompute invokes callback", recomputeCalls, 2);
+	ExpectEqual("equal score does not mark growth", second.increased, false);
+	ExpectEqual("second recompute preserves new-half event", deathScore, 29);
+	ExpectEqual("second recompute does not clear buffers", clearCalls, 1);
 }
 
 }
 
 int main() {
-	TestSecondHalfLowerScoreAfterStaleRecompute();
+	TestSecondHalfLowerScore();
 	TestSecondHalfSlightlyLowerScore();
 	TestSecondHalfHigherScoreStillWins();
 	TestHalfFlipWithoutRoundStartResetsCache();
+	TestLiveZeroFirstRecompute();
+	TestRecomputeCallbackRunsEveryTime();
 	TestScoreRemainsMonotonicWithinHalf();
-	TestFlipBeforeFirstPostRoundStartRecompute();
-	TestNewHalfEventsSurviveFlip();
+	TestBuffersClearOnlyOnRoundStart();
 
 	if(failures != 0) {
 		std::printf("%d test(s) failed\n", failures);
