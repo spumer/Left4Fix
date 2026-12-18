@@ -37,10 +37,11 @@ class RoundStart : public IGameEventListener2
 	int GetEventDebugID(void) { return EVENT_DEBUG_ID_INIT; }
 	void FireGameEvent(IGameEvent* pEvent)
 	{
-		memset(g_iHighestVersusSurvivorCompletion, 0, sizeof(g_iHighestVersusSurvivorCompletion));
-		memset(g_dead_players, 0, sizeof(g_dead_players));
-		memset(g_scores, 0, sizeof(g_scores));
-		g_totalResult = 0;
+		Left4FixScore::ResetVersusScoreState(g_scoreCache, []() {
+			memset(g_iHighestVersusSurvivorCompletion, 0, sizeof(g_iHighestVersusSurvivorCompletion));
+			memset(g_dead_players, 0, sizeof(g_dead_players));
+			memset(g_scores, 0, sizeof(g_scores));
+		});
 	}
 };
 

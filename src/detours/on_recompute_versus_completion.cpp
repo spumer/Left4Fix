@@ -67,12 +67,12 @@ namespace Detours
 	}
 
 	int __thiscall RecomputeVersusCompletion::OnRecompute(bool arg) {
-		int newTotalResult = myRecompute(this);
-		if(newTotalResult <= g_totalResult) {
-			return g_totalResult;
+		bool team = AreTeamsFlipped(*g_pDirector);
+		Left4FixScore::VersusRecomputeResult result = Left4FixScore::RecomputeVersusScore(
+			g_scoreCache, team, [this]() { return myRecompute(this); });
+		if(!result.increased) {
+			return result.totalResult;
 		}
-
-		g_totalResult = newTotalResult;
 
 		uint32_t (*piVersusSurvivorCompletion)[4] = reinterpret_cast<uint32_t(*)[4]>((unsigned char *)(this) + g_versusSurvivorCompletionOffset);
 
@@ -80,20 +80,18 @@ namespace Detours
 		* Fix score shows by pressing TAB
 		*/
 
-		bool team = AreTeamsFlipped(*g_pDirector);
-
 		piVersusSurvivorCompletion[team][0] =
 			piVersusSurvivorCompletion[team][1] =
 				piVersusSurvivorCompletion[team][2] =
-					piVersusSurvivorCompletion[team][3] = g_totalResult / 4;
+					piVersusSurvivorCompletion[team][3] = result.totalResult / 4;
 
-		piVersusSurvivorCompletion[team][0] += g_totalResult % 4;
+		piVersusSurvivorCompletion[team][0] += result.totalResult % 4;
 
 		NotifyNetworkStateChanged();
 
-		L4D_DEBUG_LOG("Recompute return: %d.", g_totalResult);
+		L4D_DEBUG_LOG("Recompute return: %d.", result.totalResult);
 
-		return g_totalResult;
+		return result.totalResult;
 	}
 
 	/**

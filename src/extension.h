@@ -54,6 +54,7 @@
 
 #include "sdk/smsdk_ext.h"
 #include "util.h"
+#include "versus_score_cache.h"
 #include <iplayerinfo.h>
 #include <vector.h> // for Vector class
 #include <stdint.h>
@@ -156,7 +157,7 @@ extern ICvar *icvar;
 extern CGlobalVars *gpGlobals;
 
 namespace Detours {
-	extern int g_totalResult;
+	extern Left4FixScore::VersusScoreCache g_scoreCache;
 	extern int g_versusSurvivorCompletionOffset;
 	extern death_info_t g_dead_players[32];
 	extern uint32_t g_scores[32+1];
